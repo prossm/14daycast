@@ -7,22 +7,19 @@ struct ContentView: View {
     @State private var showingLocationSetup = false
     
     var body: some View {
-        NavigationView {
-            VStack {
-                if locationManager.userLocation != nil {
-                    RadarView()
-                        .environmentObject(weatherService)
-                } else {
-                    LocationSetupView()
-                }
+        VStack(spacing: 0) {
+            if locationManager.userLocation != nil {
+                RadarView()
+                    .environmentObject(weatherService)
+            } else {
+                LocationSetupView()
             }
-            .navigationTitle("14-Day Weather Radar")
-            .onAppear {
-                if locationManager.userLocation == nil {
-                    showingLocationSetup = true
-                }
-                weatherService.notificationManager = notificationManager
+        }
+        .onAppear {
+            if locationManager.userLocation == nil {
+                showingLocationSetup = true
             }
+            weatherService.notificationManager = notificationManager
         }
     }
 }

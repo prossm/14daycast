@@ -1,10 +1,10 @@
 import SwiftUI
 
 @main
-struct WeatherRadarApp: App {
+struct FourteenDaycastApp: App {
     @StateObject private var locationManager = LocationManager()
     @StateObject private var notificationManager = NotificationManager()
-    
+
     var body: some Scene {
         WindowGroup {
             ContentView()

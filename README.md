@@ -1,4 +1,4 @@
-# Weather Radar iOS App
+# 14daycast iOS App
 
 A SwiftUI iOS application that displays a 14-day weather forecast with radar visualization using Google Earth Engine's WeatherNext 2 dataset. The app provides storm alerts and notifications based on the user's location.
 
@@ -43,13 +43,13 @@ This app uses the **WeatherNext 2** dataset from Google Earth Engine:
    - Restrict key to Earth Engine API for security
 
 4. **Configure App**:
-   - Open `WeatherRadar/Config.plist`
+   - Open `14daycast/Config.plist`
    - Replace `YOUR_API_KEY_HERE` with your actual API key
 
 ### 3. Installation
 
 1. **Clone/Download** the project to your local machine
-2. **Open** `WeatherRadar.xcodeproj` in Xcode
+2. **Open** `14daycast.xcodeproj` in Xcode
 3. **Configure** your API key in `Config.plist`
 4. **Build and Run** the project on device or simulator
 
@@ -69,8 +69,8 @@ These permissions are requested on first launch, and manual location entry is al
 ## Project Structure
 
 ```
-WeatherRadar/
-├── WeatherRadarApp.swift          # App entry point
+14daycast/
+├── FourteenDaycastApp.swift       # App entry point
 ├── ContentView.swift              # Main view controller
 ├── Config.plist                   # API configuration
 ├── Views/

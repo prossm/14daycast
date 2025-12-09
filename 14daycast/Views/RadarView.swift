@@ -12,27 +12,41 @@ struct RadarView: View {
         center: CLLocationCoordinate2D(latitude: 37.7749, longitude: -122.4194),
         span: MKCoordinateSpan(latitudeDelta: 2.0, longitudeDelta: 2.0)
     )
+    @State private var fetchTask: Task<Void, Never>?
     
     var body: some View {
-        VStack(spacing: 0) {
-            MapView(region: $region, weatherData: weatherService.weatherData)
-                .frame(height: UIScreen.main.bounds.height * 0.6)
+        GeometryReader { geometry in
+            VStack(spacing: 0) {
+                MapView(region: $region, weatherData: weatherService.weatherData)
+                    .frame(height: geometry.size.height * 0.65)
                 .overlay(
                     VStack {
-                        if isLoading {
-                            ProgressView("Loading forecast...")
-                                .padding()
-                                .background(Color.black.opacity(0.7))
-                                .cornerRadius(10)
-                                .foregroundColor(.white)
+                        VStack(spacing: 8) {
+                            if isLoading {
+                                ProgressView("Loading forecast...")
+                                    .padding()
+                                    .background(Color.black.opacity(0.7))
+                                    .cornerRadius(10)
+                                    .foregroundColor(.white)
+                            }
+
+                            if let errorMessage = weatherService.errorMessage {
+                                Text(errorMessage)
+                                    .font(.caption)
+                                    .foregroundColor(.white)
+                                    .padding(8)
+                                    .background(Color.orange.opacity(0.9))
+                                    .cornerRadius(8)
+                                    .padding(.horizontal)
+                            }
                         }
-                        
+
                         Spacer()
-                        
+
                         VStack {
                             HStack {
                                 if let savedLocation = locationManager.savedLocation {
-                                    VStack(alignment: .leading) {
+                                    VStack(alignment: .leading, spacing: 4) {
                                         Text(savedLocation.displayName)
                                             .font(.caption)
                                             .foregroundColor(.white)
@@ -40,17 +54,17 @@ struct RadarView: View {
                                             .padding(.vertical, 4)
                                             .background(Color.black.opacity(0.6))
                                             .cornerRadius(8)
-                                        
-                                        if savedLocation.isManual {
-                                            Button("Change Location") {
-                                                showingLocationSettings = true
-                                            }
-                                            .font(.caption2)
-                                            .foregroundColor(.blue)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 2)
-                                            .background(Color.white)
-                                            .cornerRadius(6)
+
+                                        Button(action: {
+                                            showingLocationSettings = true
+                                        }) {
+                                            Text("Change Location")
+                                                .font(.caption2)
+                                                .foregroundColor(.blue)
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 4)
+                                                .background(Color.white)
+                                                .cornerRadius(6)
                                         }
                                     }
                                 }
@@ -80,12 +94,14 @@ struct RadarView: View {
                     }
                 )
             
-            ForecastTimelineView(
-                selectedDay: $selectedDay,
-                forecastData: weatherService.forecastData
-            )
-            .frame(height: UIScreen.main.bounds.height * 0.4)
+                ForecastTimelineView(
+                    selectedDay: $selectedDay,
+                    forecastData: weatherService.forecastData
+                )
+                .frame(height: geometry.size.height * 0.35)
+            }
         }
+        .edgesIgnoringSafeArea(.all)
         .onAppear {
             if let location = locationManager.userLocation {
                 region.center = location.coordinate
@@ -98,6 +114,9 @@ struct RadarView: View {
                 loadWeatherData(for: location)
             }
         }
+        .onDisappear {
+            fetchTask?.cancel()
+        }
         .sheet(isPresented: $showingForecastDetail) {
             ForecastDetailView(forecastData: weatherService.forecastData)
         }
@@ -108,14 +127,23 @@ struct RadarView: View {
     }
     
     private func loadWeatherData(for location: CLLocation) {
+        // Cancel any existing fetch task
+        fetchTask?.cancel()
+
+        // Don't start a new fetch if already loading
+        guard !isLoading else { return }
+
         isLoading = true
-        Task {
+        fetchTask = Task {
             await weatherService.fetchWeatherData(
                 latitude: location.coordinate.latitude,
                 longitude: location.coordinate.longitude
             )
-            DispatchQueue.main.async {
-                self.isLoading = false
+
+            if !Task.isCancelled {
+                DispatchQueue.main.async {
+                    self.isLoading = false
+                }
             }
         }
     }
@@ -134,18 +162,21 @@ struct MapView: UIViewRepresentable {
     }
     
     func updateUIView(_ mapView: MKMapView, context: Context) {
-        mapView.setRegion(region, animated: true)
-        
+        if mapView.region.center.latitude != region.center.latitude ||
+           mapView.region.center.longitude != region.center.longitude {
+            mapView.setRegion(region, animated: true)
+        }
+
+        // Remove existing overlays
         mapView.removeOverlays(mapView.overlays)
-        
-        for dataPoint in weatherData {
-            if dataPoint.precipitationIntensity > 0 {
-                let overlay = WeatherOverlay(
-                    coordinate: dataPoint.coordinate,
-                    intensity: dataPoint.precipitationIntensity
-                )
-                mapView.addOverlay(overlay)
-            }
+
+        // Add weather overlays
+        for dataPoint in weatherData where dataPoint.precipitationIntensity > 0 {
+            let overlay = WeatherOverlay(
+                coordinate: dataPoint.coordinate,
+                intensity: dataPoint.precipitationIntensity
+            )
+            mapView.addOverlay(overlay)
         }
     }
     
@@ -172,13 +203,14 @@ struct MapView: UIViewRepresentable {
 struct ForecastTimelineView: View {
     @Binding var selectedDay: Int
     let forecastData: [DailyForecast]
-    
+
     var body: some View {
-        VStack {
+        VStack(spacing: 0) {
             Text("14-Day Forecast")
                 .font(.headline)
-                .padding(.top)
-            
+                .padding(.top, 8)
+                .padding(.bottom, 4)
+
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 15) {
                     ForEach(0..<min(14, forecastData.count), id: \.self) { index in
@@ -192,11 +224,15 @@ struct ForecastTimelineView: View {
                     }
                 }
                 .padding(.horizontal)
+                .padding(.vertical, 4)
             }
-            
+
             if selectedDay < forecastData.count {
-                ForecastDetailCard(forecast: forecastData[selectedDay])
-                    .padding()
+                ScrollView {
+                    ForecastDetailCard(forecast: forecastData[selectedDay])
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                }
             }
         }
         .background(Color(.systemGroupedBackground))
@@ -206,28 +242,28 @@ struct ForecastTimelineView: View {
 struct ForecastDayCard: View {
     let forecast: DailyForecast
     let isSelected: Bool
-    
+
     var body: some View {
         VStack(spacing: 8) {
             Text(forecast.date, style: .date)
                 .font(.caption)
                 .fontWeight(.medium)
-            
+
             Image(systemName: forecast.weatherIcon)
                 .font(.title2)
                 .foregroundColor(forecast.precipitationProbability > 0.3 ? .blue : .orange)
-            
+
             VStack(spacing: 2) {
-                Text("\(Int(forecast.maxTemperature))°")
+                Text(forecast.maxTemperature == 99.0 ? "##°" : "\(Int(forecast.maxTemperature))°")
                     .font(.caption)
                     .fontWeight(.bold)
-                Text("\(Int(forecast.minTemperature))°")
+                Text(forecast.minTemperature == 99.0 ? "##°" : "\(Int(forecast.minTemperature))°")
                     .font(.caption2)
                     .foregroundColor(.secondary)
             }
-            
+
             if forecast.precipitationProbability > 0.1 {
-                Text("\(Int(forecast.precipitationProbability * 100))%")
+                Text(forecast.precipitationProbability == 0.99 ? "##%" : "\(Int(forecast.precipitationProbability * 100))%")
                     .font(.caption2)
                     .foregroundColor(.blue)
             }
@@ -246,7 +282,7 @@ struct ForecastDayCard: View {
 
 struct ForecastDetailCard: View {
     let forecast: DailyForecast
-    
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
@@ -258,18 +294,18 @@ struct ForecastDetailCard: View {
                     .font(.title)
                     .foregroundColor(forecast.precipitationProbability > 0.3 ? .blue : .orange)
             }
-            
+
             HStack {
                 VStack(alignment: .leading) {
-                    Text("High: \(Int(forecast.maxTemperature))°F")
-                    Text("Low: \(Int(forecast.minTemperature))°F")
+                    Text("High: \(forecast.maxTemperature == 99.0 ? "##" : "\(Int(forecast.maxTemperature))")°F")
+                    Text("Low: \(forecast.minTemperature == 99.0 ? "##" : "\(Int(forecast.minTemperature))")°F")
                 }
-                
+
                 Spacer()
-                
+
                 VStack(alignment: .trailing) {
-                    Text("Precipitation: \(Int(forecast.precipitationProbability * 100))%")
-                    Text("Wind: \(Int(forecast.windSpeed)) mph")
+                    Text("Precipitation: \(forecast.precipitationProbability == 0.99 ? "##" : "\(Int(forecast.precipitationProbability * 100))")%")
+                    Text("Wind: \(forecast.windSpeed == 99.0 ? "##" : "\(Int(forecast.windSpeed))") mph")
                 }
             }
             .font(.subheadline)
@@ -335,10 +371,20 @@ class WeatherOverlay: NSObject, MKOverlay {
 class WeatherOverlayRenderer: MKOverlayRenderer {
     override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
         guard let overlay = overlay as? WeatherOverlay else { return }
-        
+
         let rect = self.rect(for: overlay.boundingMapRect)
-        
-        let color = UIColor.blue.withAlphaComponent(CGFloat(overlay.intensity / 10.0))
+
+        // Color based on intensity: green (light) -> yellow -> orange -> red (heavy)
+        let normalizedIntensity = min(overlay.intensity / 10.0, 1.0)
+        let color: UIColor
+        if normalizedIntensity < 0.3 {
+            color = UIColor.green.withAlphaComponent(CGFloat(normalizedIntensity + 0.3))
+        } else if normalizedIntensity < 0.6 {
+            color = UIColor.yellow.withAlphaComponent(CGFloat(normalizedIntensity + 0.2))
+        } else {
+            color = UIColor.red.withAlphaComponent(CGFloat(normalizedIntensity + 0.1))
+        }
+
         context.setFillColor(color.cgColor)
         context.fillEllipse(in: rect)
     }

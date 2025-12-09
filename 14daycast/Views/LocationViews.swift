@@ -26,8 +26,11 @@ struct ManualLocationEntryView: View {
                 
                 List(searchResults, id: \.location?.coordinate.latitude) { placemark in
                     LocationResultRow(placemark: placemark) {
-                        locationManager.selectPlacemark(placemark)
-                        dismiss()
+                        Task {
+                            locationManager.selectPlacemark(placemark)
+                            try? await Task.sleep(nanoseconds: 100_000_000)
+                            dismiss()
+                        }
                     }
                 }
                 
@@ -84,13 +87,13 @@ struct SearchBar: View {
             HStack {
                 Image(systemName: "magnifyingglass")
                     .foregroundColor(.gray)
-                
+
                 TextField("Enter city, state, or address", text: $text)
                     .textFieldStyle(.plain)
                     .onSubmit {
                         onSearchButtonClicked()
                     }
-                
+
                 if !text.isEmpty {
                     Button("Clear") {
                         text = ""
@@ -102,6 +105,10 @@ struct SearchBar: View {
             .padding(.vertical, 8)
             .background(Color(.systemGray6))
             .cornerRadius(10)
+            .overlay(
+                RoundedRectangle(cornerRadius: 10)
+                    .stroke(Color.gray.opacity(0.3), lineWidth: 1)
+            )
             
             Button("Search") {
                 onSearchButtonClicked()

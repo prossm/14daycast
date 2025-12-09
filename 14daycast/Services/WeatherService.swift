@@ -118,12 +118,19 @@ class WeatherService: ObservableObject {
             }
             
         } catch {
+            let errorMsg: String
+            if apiKey.isEmpty || apiKey == "YOUR_API_KEY_HERE" {
+                errorMsg = "⚠️ Using demo data - API key not configured. Add your Google Earth Engine API key to Config.plist for real weather data."
+            } else {
+                errorMsg = "Failed to fetch weather data: \(error.localizedDescription). Using demo data."
+            }
+
             DispatchQueue.main.async {
-                self.errorMessage = "Failed to fetch weather data: \(error.localizedDescription)"
+                self.errorMessage = errorMsg
                 self.isLoading = false
-                
+
                 self.generateMockData(latitude: latitude, longitude: longitude)
-                
+
                 self.detectAndProcessStorms(
                     forecasts: self.forecastData,
                     userLocation: CLLocation(latitude: latitude, longitude: longitude)
@@ -225,23 +232,20 @@ class WeatherService: ObservableObject {
     private func generateMockData(latitude: Double, longitude: Double) {
         let calendar = Calendar.current
         let currentDate = Date()
-        
+
         var mockForecast: [DailyForecast] = []
-        
+
+        // Generate obviously fake placeholder data
         for day in 0..<14 {
             if let futureDate = calendar.date(byAdding: .day, value: day, to: currentDate) {
-                let baseTemp = 70.0
-                let tempVariation = sin(Double(day) * 0.5) * 15
-                let precipChance = abs(sin(Double(day) * 0.3)) * 0.8
-                
                 let forecast = DailyForecast(
                     date: futureDate,
-                    maxTemperature: baseTemp + tempVariation + Double.random(in: 5...15),
-                    minTemperature: baseTemp + tempVariation - Double.random(in: 10...20),
-                    precipitationProbability: precipChance,
-                    windSpeed: Double.random(in: 3...20),
-                    weatherIcon: precipChance > 0.5 ? "cloud.rain.fill" : "sun.max.fill",
-                    stormRisk: precipChance > 0.6 ? Double.random(in: 0.3...0.9) : Double.random(in: 0...0.3)
+                    maxTemperature: 99.0,
+                    minTemperature: 99.0,
+                    precipitationProbability: 0.99,
+                    windSpeed: 99.0,
+                    weatherIcon: "exclamationmark.triangle.fill",
+                    stormRisk: 0.0
                 )
                 mockForecast.append(forecast)
             }
@@ -361,12 +365,6 @@ class WeatherService: ObservableObject {
         return stormAlerts.filter { alert in
             alert.date >= now && alert.date <= nextTwoDays && alert.severity != .light
         }
-    }
-}
-
-extension DailyForecast {
-    var weatherIcon: String {
-        return weatherIconName
     }
 }
 
